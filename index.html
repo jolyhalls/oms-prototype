@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMS Setup via Slackbot - Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Slack-Lato', 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: #3f0e40;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .workspace-header {
+            padding: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .workspace-name {
+            font-size: 18px;
+            font-weight: 900;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .workspace-user {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            display: flex;
+            align-items: center;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #2BAC76;
+            margin-right: 6px;
+        }
+
+        .channels-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 0;
+        }
+
+        .channel-section {
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            padding: 0 16px 4px;
+            font-weight: 600;
+        }
+
+        .channel-item {
+            padding: 4px 16px;
+            font-size: 15px;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .channel-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .channel-item.active {
+            background: #1164A3;
+            color: #fff;
+        }
+
+        .channel-icon {
+            margin-right: 8px;
+        }
+
+        /* Main Chat Area */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+        }
+
+        .chat-header {
+            height: 64px;
+            border-bottom: 1px solid #ddd;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .channel-title {
+            font-size: 18px;
+            font-weight: 900;
+            color: #1d1c1d;
+        }
+
+        .channel-info {
+            font-size: 13px;
+            color: #616061;
+            margin-top: 2px;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #fff;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            display: flex;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            margin-right: 8px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .admin-avatar {
+            background: #611f69;
+        }
+
+        .bot-avatar {
+            background: #2eb67d;
+        }
+
+        .message-content {
+            flex: 1;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: baseline;
+            margin-bottom: 4px;
+        }
+
+        .message-author {
+            font-weight: 900;
+            color: #1d1c1d;
+            margin-right: 8px;
+            font-size: 15px;
+        }
+
+        .message-time {
+            font-size: 12px;
+            color: #616061;
+        }
+
+        .message-text {
+            color: #1d1c1d;
+            font-size: 15px;
+            line-height: 1.46668;
+            word-wrap: break-word;
+        }
+
+        .message-actions {
+            margin-top: 12px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .action-button {
+            padding: 8px 16px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fff;
+            color: #1d1c1d;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.1s;
+            font-weight: 500;
+        }
+
+        .action-button:hover {
+            background: #f8f8f8;
+            border-color: #ccc;
+        }
+
+        .action-button.selected {
+            background: #007a5a;
+            color: #fff;
+            border-color: #007a5a;
+        }
+
+        .checklist {
+            margin-top: 8px;
+            padding: 12px;
+            background: #f8f8f8;
+            border-left: 3px solid #2eb67d;
+            border-radius: 4px;
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            padding: 4px 0;
+            color: #1d1c1d;
+            font-size: 15px;
+        }
+
+        .check-icon {
+            color: #2eb67d;
+            margin-right: 8px;
+            font-weight: bold;
+        }
+
+        .status-table {
+            margin-top: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        .status-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .status-table th,
+        .status-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .status-table th {
+            background: #f8f8f8;
+            font-weight: 600;
+            color: #1d1c1d;
+        }
+
+        .status-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .phase-header {
+            font-weight: 700;
+            color: #1d1c1d;
+            margin-top: 8px;
+            margin-bottom: 4px;
+        }
+
+        .celebration {
+            display: inline-block;
+            font-size: 20px;
+            margin-right: 4px;
+        }
+
+        .message-input-area {
+            border-top: 1px solid #ddd;
+            padding: 20px;
+        }
+
+        .input-container {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+        }
+
+        .message-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 15px;
+            font-family: inherit;
+        }
+
+        .message-input:disabled {
+            background: #fff;
+        }
+
+        .send-button {
+            padding: 6px 12px;
+            background: #007a5a;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background: #006644;
+        }
+
+        .send-button:disabled {
+            background: #ddd;
+            cursor: not-allowed;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: #007a5a;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:hover {
+            background: #006644;
+        }
+
+        .control-btn.secondary {
+            background: #fff;
+            color: #1d1c1d;
+            border: 1px solid #ddd;
+        }
+
+        .control-btn.secondary:hover {
+            background: #f8f8f8;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .flow-selector {
+            margin-top: 12px;
+            padding: 16px;
+            background: #f8f8f8;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+
+        .flow-selector-title {
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #1d1c1d;
+        }
+
+        .flow-checkbox {
+            display: flex;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .flow-checkbox input {
+            margin-right: 8px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .flow-checkbox label {
+            cursor: pointer;
+            font-size: 15px;
+            color: #1d1c1d;
+        }
+
+        .flow-submit-btn {
+            margin-top: 12px;
+            padding: 8px 16px;
+            background: #007a5a;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .flow-submit-btn:hover {
+            background: #006644;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="workspace-header">
+                <div class="workspace-name">Salesforce</div>
+                <div class="workspace-user">
+                    <span class="status-dot"></span>
+                    Admin User
+                </div>
+            </div>
+            <div class="channels-list">
+                <div class="channel-section">
+                    <div class="section-title">Starred</div>
+                    <div class="channel-item">
+                        <span class="channel-icon">#</span>
+                        general
+                    </div>
+                </div>
+                <div class="channel-section">
+                    <div class="section-title">Channels</div>
+                    <div class="channel-item active">
+                        <span class="channel-icon">🤖</span>
+                        h360-oms-setup
+                    </div>
+                    <div class="channel-item">
+                        <span class="channel-icon">#</span>
+                        order-management
+                    </div>
+                    <div class="channel-item">
+                        <span class="channel-icon">#</span>
+                        engineering
+                    </div>
+                </div>
+                <div class="channel-section">
+                    <div class="section-title">Direct Messages</div>
+                    <div class="channel-item">
+                        <span class="status-dot" style="margin-right: 8px;"></span>
+                        OMS Setup Bot
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="chat-header">
+                <div>
+                    <div class="channel-title"># h360-oms-setup</div>
+                    <div class="channel-info">OMS Initial Setup via H360 MCP Server</div>
+                </div>
+            </div>
+
+            <div class="messages-container" id="messages">
+                <!-- Messages will be added here dynamically -->
+            </div>
+
+            <div class="message-input-area">
+                <div class="input-container">
+                    <input type="text" class="message-input" id="messageInput" placeholder="Message #h360-oms-setup" disabled>
+                    <button class="send-button" id="sendButton" disabled>Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="control-btn secondary" onclick="resetDemo()">Reset Demo</button>
+    </div>
+
+    <script>
+        const allFlows = [
+            'Order Activation Flow',
+            'Order Fulfillment Flow',
+            'Return Merchandise Authorization Flow',
+            'Cancel Order Flow',
+            'Create Fulfillment Order',
+            'Cancel Item / Cancel All',
+            'Discount Item',
+            'Even Exchange',
+            'Exchange with RMA',
+            'Return Item',
+            'Order Summary Creation Flow'
+        ];
+
+        let selectedFlows = [...allFlows]; // Default: all selected
+        let waitingForInput = false;
+        let currentInputHandler = null;
+
+        const conversationSteps = [];
+        const messagesContainer = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+
+        function addMessage(step, skipActions = false, callback) {
+            const message = document.createElement('div');
+            message.className = 'message';
+
+            const avatar = document.createElement('div');
+            avatar.className = `message-avatar ${step.type === 'admin' ? 'admin-avatar' : 'bot-avatar'}`;
+            avatar.textContent = step.type === 'admin' ? '👤' : '🤖';
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+
+            const header = document.createElement('div');
+            header.className = 'message-header';
+
+            const author = document.createElement('span');
+            author.className = 'message-author';
+            author.textContent = step.type === 'admin' ? 'Admin' : 'OMS Setup Bot';
+
+            const time = document.createElement('span');
+            time.className = 'message-time';
+            const now = new Date();
+            time.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+            header.appendChild(author);
+            header.appendChild(time);
+            content.appendChild(header);
+
+            message.appendChild(avatar);
+            message.appendChild(content);
+            messagesContainer.appendChild(message);
+
+            // Handle progressive checklist
+            if (step.checklist) {
+                const checklist = document.createElement('div');
+                checklist.className = 'checklist';
+                content.appendChild(checklist);
+
+                // Add items one by one
+                let index = 0;
+                const addNextItem = () => {
+                    if (index < step.checklist.length) {
+                        const checkItem = document.createElement('div');
+                        checkItem.className = 'checklist-item';
+                        checkItem.innerHTML = `<span class="check-icon">✅</span>${step.checklist[index]}`;
+                        checklist.appendChild(checkItem);
+                        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                        index++;
+                        setTimeout(addNextItem, 400); // 400ms delay between items
+                    } else {
+                        // After all checklist items, add text if present
+                        if (step.text) {
+                            const text = document.createElement('div');
+                            text.className = 'message-text';
+                            text.innerHTML = step.text;
+                            content.appendChild(text);
+                            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                        }
+                        // Add actions after text
+                        addActionsAndFlow();
+                        if (callback) callback();
+                    }
+                };
+                addNextItem();
+                return; // Return early to avoid adding text/actions twice
+            }
+
+            // If no checklist, add text normally
+            if (step.text) {
+                const text = document.createElement('div');
+                text.className = 'message-text';
+                text.innerHTML = step.text;
+                content.appendChild(text);
+            }
+
+            addActionsAndFlow();
+
+            // Scroll to bottom
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            if (callback) callback();
+
+            function addActionsAndFlow() {
+
+                if (step.actions && !skipActions) {
+                    const actions = document.createElement('div');
+                    actions.className = 'message-actions';
+                    step.actions.forEach(action => {
+                        const button = document.createElement('button');
+                        button.className = 'action-button';
+                        if (step.selectedAction && step.selectedAction === action) {
+                            button.className += ' selected';
+                        }
+                        button.textContent = action;
+                        button.onclick = () => {
+                            document.querySelectorAll('.action-button').forEach(btn => {
+                                btn.classList.remove('selected');
+                                btn.disabled = true;
+                            });
+                            button.classList.add('selected');
+                            // Add admin message here, then call handler
+                            addMessage({ type: 'admin', text: action });
+                            if (currentInputHandler) {
+                                // Call handler but with a flag to not add message again
+                                currentInputHandler(action, true);
+                            }
+                        };
+                        actions.appendChild(button);
+                    });
+                    content.appendChild(actions);
+                }
+
+                if (step.flowSelector) {
+                    const selector = document.createElement('div');
+                    selector.className = 'flow-selector';
+                    selector.innerHTML = '<div class="flow-selector-title">Select flows to clone and activate:</div>';
+
+                    allFlows.forEach(flow => {
+                        const checkbox = document.createElement('div');
+                        checkbox.className = 'flow-checkbox';
+                        const id = 'flow-' + flow.replace(/\s+/g, '-').toLowerCase();
+                        checkbox.innerHTML = `
+                            <input type="checkbox" id="${id}" ${selectedFlows.includes(flow) ? 'checked' : ''}>
+                            <label for="${id}">${flow}</label>
+                        `;
+                        checkbox.querySelector('input').addEventListener('change', (e) => {
+                            if (e.target.checked) {
+                                if (!selectedFlows.includes(flow)) {
+                                    selectedFlows.push(flow);
+                                }
+                            } else {
+                                selectedFlows = selectedFlows.filter(f => f !== flow);
+                            }
+                        });
+                        selector.appendChild(checkbox);
+                    });
+
+                    const submitBtn = document.createElement('button');
+                    submitBtn.className = 'flow-submit-btn';
+                    submitBtn.textContent = 'Clone Selected Flows';
+                    submitBtn.onclick = () => {
+                        submitBtn.disabled = true;
+                        if (currentInputHandler) {
+                            currentInputHandler(selectedFlows);
+                        }
+                    };
+                    selector.appendChild(submitBtn);
+                    content.appendChild(selector);
+                }
+
+                // Scroll to bottom
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+        }
+
+        function enableInput(handler, placeholderHint = 'Type your response...') {
+            waitingForInput = true;
+            currentInputHandler = handler;
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+            messageInput.placeholder = placeholderHint;
+            messageInput.focus();
+        }
+
+        function disableInput() {
+            waitingForInput = false;
+            currentInputHandler = null;
+            messageInput.disabled = true;
+            sendButton.disabled = true;
+            messageInput.value = '';
+            messageInput.placeholder = 'Message #h360-oms-setup';
+        }
+
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (text && currentInputHandler) {
+                // Check if this matches an action button exactly
+                const actionButtons = document.querySelectorAll('.action-button:not([disabled])');
+                let matchedButton = null;
+                actionButtons.forEach(btn => {
+                    const btnText = btn.textContent.trim();
+                    // Check for exact match or if user typed just "A" or "B"
+                    if (btnText.toLowerCase() === text.toLowerCase() ||
+                        (text.length <= 2 && btnText.toLowerCase().startsWith(text.toLowerCase() + ' '))) {
+                        matchedButton = btn;
+                    }
+                });
+
+                if (matchedButton) {
+                    // Clear input field first
+                    messageInput.value = '';
+                    // Simulate button click - it will handle disableInput
+                    matchedButton.click();
+                } else {
+                    // Regular text input
+                    addMessage({ type: 'admin', text });
+                    currentInputHandler(text, false);
+                    disableInput();
+                }
+            }
+        }
+
+        sendButton.onclick = sendMessage;
+        messageInput.onkeypress = (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        };
+
+        // Conversation flow
+        function startConversation() {
+            enableInput((text) => {
+                disableInput();
+
+                // Bot responds with org detection
+                setTimeout(() => {
+                    addMessage({ type: 'bot', text: 'Sure! Detecting your org details...' });
+                }, 500);
+
+                setTimeout(() => {
+                    addMessage({
+                        type: 'bot',
+                        text: '<strong>Org URL:</strong> pmdemo232.my.salesforce.com<br><strong>Org ID:</strong> 00DB00000006MQ3MAM<br><strong>License:</strong> Salesforce Order Management<br><br>Which environment is this?',
+                        actions: ['A · Production', 'B · Sandbox']
+                    });
+
+                    enableInput((choice, fromButton) => {
+                        disableInput();
+                        if (!fromButton) {
+                            addMessage({ type: 'admin', text: choice });
+                        }
+                        phase0();
+                    }, 'Type A or B, or click a button...');
+                }, 1500);
+            }, 'e.g., "I need to setup order management"');
+        }
+
+        function phase0() {
+            setTimeout(() => {
+                addMessage({ type: 'bot', text: 'Got it! Starting Phase 0 — Enablement...' });
+            }, 500);
+
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    checklist: [
+                        'Enable Order Settings',
+                        'FLS — Order (24 fields)',
+                        'FLS — OrderProduct (14 fields)',
+                        'FLS — Shipment (1 field)'
+                    ],
+                    text: '<br>Phase 0 complete! Ready to move to Foundation setup?',
+                    actions: ['A · Continue', 'B · View Details']
+                }, false, () => {
+                    enableInput((choice, fromButton) => {
+                        disableInput();
+                        if (!fromButton) {
+                            addMessage({ type: 'admin', text: choice });
+                        }
+                        phase1();
+                    }, 'Type A or B, or click a button...');
+                });
+            }, 2000);
+        }
+
+        function phase1() {
+            setTimeout(() => {
+                addMessage({ type: 'bot', text: 'Running Phase 1 — Foundation Setup...' });
+            }, 500);
+
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    checklist: [
+                        'Core OMS objects configured',
+                        'Record types created',
+                        'Page layouts assigned',
+                        'List views created',
+                        'Compact layouts configured'
+                    ],
+                    text: '<br>Phase 1 complete! Foundation is ready.'
+                }, false, () => {
+                    setTimeout(() => {
+                        phase2();
+                    }, 500);
+                });
+            }, 2000);
+        }
+
+        function phase2() {
+            addMessage({
+                type: 'bot',
+                text: 'Phase 2 — Permission Setup. Who needs access to OMS? You can give me email addresses or Slack usernames.'
+            });
+
+            enableInput((users) => {
+                disableInput();
+
+                setTimeout(() => {
+                    addMessage({ type: 'bot', text: 'Found both users.' });
+                }, 500);
+
+                setTimeout(() => {
+                    addMessage({
+                        type: 'bot',
+                        checklist: [
+                            'OMS Admin → Sara Chen',
+                            'OMS User → Marcus Webb',
+                            'Connected App permissions configured',
+                            'API access enabled'
+                        ],
+                        text: '<br>Phase 2 complete!'
+                    }, false, () => {
+                        setTimeout(() => {
+                            phase3();
+                        }, 500);
+                    });
+                }, 1500);
+            }, 'e.g., sara.chen@company.com and marcus.webb@company.com');
+        }
+
+        function phase3() {
+            addMessage({
+                type: 'bot',
+                text: 'Phase 3 — Flows & Automation. Select the flows you want to clone and activate:',
+                flowSelector: true
+            });
+
+            enableInput((flows) => {
+                disableInput();
+
+                setTimeout(() => {
+                    addMessage({ type: 'bot', text: 'Cloning and activating selected flows...' });
+                }, 500);
+
+                setTimeout(() => {
+                    addMessage({
+                        type: 'bot',
+                        checklist: flows,
+                        text: '<br>Phase 3 complete! Flows are cloned and active. Ready to set up your B2C Commerce connection?',
+                        actions: ['A · Yes — Set up B2C Connection', 'B · Skip for now']
+                    }, false, () => {
+                        enableInput((choice, fromButton) => {
+                            disableInput();
+                            if (!fromButton) {
+                                addMessage({ type: 'admin', text: choice });
+                            }
+
+                            if (choice.includes('Yes') || choice.toLowerCase().includes('yes')) {
+                                phase4();
+                            } else {
+                                finalValidation();
+                            }
+                        });
+                    });
+                }, 2000);
+            });
+        }
+
+        function phase4() {
+            addMessage({
+                type: 'bot',
+                text: 'B2C Commerce Connection Setup. What would you like to name this connection?'
+            });
+
+            enableInput((connectionName) => {
+                disableInput();
+
+                setTimeout(() => {
+                    addMessage({
+                        type: 'bot',
+                        text: 'Got it! And what\'s the B2C Instance ID?'
+                    });
+
+                    enableInput((instanceId) => {
+                        disableInput();
+
+                        setTimeout(() => {
+                            addMessage({
+                                type: 'bot',
+                                checklist: [
+                                    'Order Ingestion — Enabled',
+                                    `B2C connection created: ${connectionName}`,
+                                    `Instance ID linked: ${instanceId}`,
+                                    'Authenticating with B2C OCAPI...',
+                                    'Found 4 shipping methods — replicated to OMS as Order Delivery Methods'
+                                ],
+                                text: '<br>B2C connection complete! Would you like to bring in any historical orders?',
+                                actions: ['A · Yes — Import historical orders', 'B · No — Skip']
+                            }, false, () => {
+                                enableInput((choice, fromButton) => {
+                                    disableInput();
+                                    if (!fromButton) {
+                                        addMessage({ type: 'admin', text: choice });
+                                    }
+
+                                    if (choice.includes('Yes') || choice.toLowerCase().includes('yes')) {
+                                        phase5();
+                                    } else {
+                                        finalValidation();
+                                    }
+                                }, 'Type A or B, or click a button...');
+                            });
+                        }, 2000);
+                    }, 'e.g., zzte-001');
+                }, 500);
+            }, 'e.g., Main B2C Storefront');
+        }
+
+        function phase5() {
+            addMessage({
+                type: 'bot',
+                text: 'What date range would you like to import?',
+                actions: ['A · Last 6 months', 'B · Specific date range']
+            });
+
+            enableInput((choice, fromButton) => {
+                disableInput();
+                if (!fromButton) {
+                    addMessage({ type: 'admin', text: choice });
+                }
+
+                console.log('Phase5: Date range selected:', choice);
+
+                setTimeout(() => {
+                    console.log('Phase5: About to add checklist message');
+                    addMessage({
+                        type: 'bot',
+                        checklist: [
+                            'Querying B2C Commerce for orders since 2026-01-22...',
+                            'Found 1,847 orders ready to import'
+                        ],
+                        text: '<br>How would you like to proceed?',
+                        actions: ['A · Import all orders', 'B · Preview an order first']
+                    }, false, () => {
+                        console.log('Phase5: Checklist complete, enabling input for next choice');
+                        enableInput((choice2, fromButton) => {
+                            disableInput();
+                            if (!fromButton) {
+                                addMessage({ type: 'admin', text: choice2 });
+                            }
+
+                            if (choice2.includes('Preview') || choice2.toLowerCase().includes('preview')) {
+                                setTimeout(() => {
+                                    addMessage({
+                                        type: 'bot',
+                                        text: 'Here\'s a sample order from the result set:<br><br><strong>Order #00035107</strong> — Status: Fulfilled | Grand Total: $284.95 | Created: June 12, 2026 | Items: 3<br><br>Ready to import all 1,847 orders?',
+                                        actions: ['A · Yes — Import all orders', 'B · Cancel']
+                                    });
+
+                                    enableInput((choice3, fromButton) => {
+                                        disableInput();
+                                        if (!fromButton) {
+                                            addMessage({ type: 'admin', text: choice3 });
+                                        }
+
+                                        if (choice3.includes('Yes') || choice3.toLowerCase().includes('yes')) {
+                                            importOrders();
+                                        } else {
+                                            finalValidation();
+                                        }
+                                    }, 'Type A or B, or click a button...');
+                                }, 1000);
+                            } else {
+                                importOrders();
+                            }
+                        }, 'Type A or B, or click a button...');
+                    });
+                }, 1500);
+            }, 'Type A or B, or click a button...');
+        }
+
+        function importOrders() {
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    checklist: [
+                        'Transforming order data to OMS format...',
+                        'Setting order lifecycle type to Unmanaged...',
+                        'Historical orders imported successfully'
+                    ],
+                    text: '<br><span class="celebration">🎉</span> Import complete! 1,847 historical orders are now visible in Order Management.<br><br>Ready to run final validation?',
+                    actions: ['A · Yes — Run Validation', 'B · Skip for now']
+                }, false, () => {
+                    enableInput((choice, fromButton) => {
+                        disableInput();
+                        if (!fromButton) {
+                            addMessage({ type: 'admin', text: choice });
+                        }
+
+                        if (choice.includes('Yes') || choice.toLowerCase().includes('yes')) {
+                            finalValidation();
+                        }
+                    }, 'Type A or B, or click a button...');
+                });
+            }, 2000);
+        }
+
+        function finalValidation() {
+            setTimeout(() => {
+                addMessage({ type: 'bot', text: 'Running final validation...' });
+            }, 500);
+
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    checklist: [
+                        'All objects accessible',
+                        'All flows active',
+                        'Permissions verified',
+                        'B2C connection confirmed',
+                        'Order Ingestion enabled',
+                        'Shipping methods synced'
+                    ],
+                    text: '<br><strong>Validation complete!</strong> OMS is ready for orders.'
+                }, false, () => {
+                    // Demo complete
+                });
+            }, 2000);
+        }
+
+        function resetDemo() {
+            messagesContainer.innerHTML = '';
+            selectedFlows = [...allFlows];
+            disableInput();
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    text: 'Hello! I\'m the OMS Setup Bot. I can help you configure Salesforce Order Management. Just tell me what you need!'
+                });
+                startConversation();
+            }, 500);
+        }
+
+        // Auto-start
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    text: 'Hello! I\'m the OMS Setup Bot. I can help you configure Salesforce Order Management. Just tell me what you need!'
+                });
+                startConversation();
+            }, 500);
+        });
+    </script>
+</body>
+</html>
