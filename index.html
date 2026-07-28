@@ -857,9 +857,79 @@
                     addMessage({
                         type: 'bot',
                         checklist: flows,
-                        text: '<br>Phase 3 complete! Flows are cloned and active. Ready to set up your B2C Commerce connection?',
-                        actions: ['A · Yes — Set up B2C Connection', 'B · Skip for now']
+                        text: '<br>Phase 3 complete! Flows are cloned and active.'
                     }, false, () => {
+                        // Check if any flows need reason codes
+                        const flowsNeedingReasonCodes = [
+                            'Return Merchandise Authorization Flow',
+                            'Cancel Order Flow',
+                            'Cancel Item / Cancel All',
+                            'Discount Item',
+                            'Even Exchange',
+                            'Exchange with RMA',
+                            'Return Item'
+                        ];
+
+                        const selectedFlowsNeedingCodes = flows.filter(f =>
+                            flowsNeedingReasonCodes.includes(f)
+                        );
+
+                        if (selectedFlowsNeedingCodes.length > 0) {
+                            setupReasonCodes(selectedFlowsNeedingCodes, () => {
+                                continueToB2C();
+                            });
+                        } else {
+                            continueToB2C();
+                        }
+                    });
+                }, 2000);
+            });
+        }
+
+        function continueToB2C() {
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    text: 'Ready to set up your B2C Commerce connection?',
+                    actions: ['A · Yes — Set up B2C Connection', 'B · Skip for now']
+                });
+
+                enableInput((choice, fromButton) => {
+                    disableInput();
+                    if (!fromButton) {
+                        addMessage({ type: 'admin', text: choice });
+                    }
+
+                    if (choice.includes('Yes') || choice.toLowerCase().includes('yes')) {
+                        phase4();
+                    } else {
+                        finalValidation();
+                    }
+                }, 'Type A or B, or click a button...');
+            }, 500);
+        }
+
+        function setupReasonCodes(flowsNeedingCodes, callback) {
+            const firstFlow = flowsNeedingCodes[0];
+            const reasonCodesMap = {};
+
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    text: `<strong>${firstFlow}</strong> requires reason codes. Please list the reason codes (comma-separated):`
+                });
+
+                enableInput((reasonCodes) => {
+                    disableInput();
+                    reasonCodesMap[firstFlow] = reasonCodes.split(',').map(c => c.trim()).filter(c => c);
+
+                    setTimeout(() => {
+                        addMessage({
+                            type: 'bot',
+                            text: `Got it! Reason codes: ${reasonCodesMap[firstFlow].join(', ')}<br><br>Would you like to use these same reason codes for all flows?`,
+                            actions: ['A · Yes — Use for all flows', 'B · No — Enter separately']
+                        });
+
                         enableInput((choice, fromButton) => {
                             disableInput();
                             if (!fromButton) {
@@ -867,14 +937,64 @@
                             }
 
                             if (choice.includes('Yes') || choice.toLowerCase().includes('yes')) {
-                                phase4();
+                                // Use same reason codes for all flows
+                                flowsNeedingCodes.forEach(flow => {
+                                    reasonCodesMap[flow] = reasonCodesMap[firstFlow];
+                                });
+
+                                applyReasonCodes(reasonCodesMap, callback);
                             } else {
-                                finalValidation();
+                                // Ask for reason codes for each remaining flow
+                                collectReasonCodesForFlows(flowsNeedingCodes.slice(1), reasonCodesMap, callback);
                             }
-                        });
-                    });
-                }, 2000);
-            });
+                        }, 'Type A or B, or click a button...');
+                    }, 500);
+                }, `e.g., Damaged, Wrong Item, Customer Request`);
+            }, 500);
+        }
+
+        function collectReasonCodesForFlows(remainingFlows, reasonCodesMap, callback) {
+            if (remainingFlows.length === 0) {
+                applyReasonCodes(reasonCodesMap, callback);
+                return;
+            }
+
+            const currentFlow = remainingFlows[0];
+
+            setTimeout(() => {
+                addMessage({
+                    type: 'bot',
+                    text: `<strong>${currentFlow}</strong> — Please list the reason codes (comma-separated):`
+                });
+
+                enableInput((reasonCodes) => {
+                    disableInput();
+                    reasonCodesMap[currentFlow] = reasonCodes.split(',').map(c => c.trim()).filter(c => c);
+
+                    // Continue with next flow
+                    collectReasonCodesForFlows(remainingFlows.slice(1), reasonCodesMap, callback);
+                }, `e.g., Damaged, Wrong Item, Customer Request`);
+            }, 500);
+        }
+
+        function applyReasonCodes(reasonCodesMap, callback) {
+            setTimeout(() => {
+                addMessage({ type: 'bot', text: 'Applying reason codes to flows...' });
+            }, 500);
+
+            setTimeout(() => {
+                const checklistItems = [];
+                Object.keys(reasonCodesMap).forEach(flow => {
+                    const codes = reasonCodesMap[flow];
+                    checklistItems.push(`${flow}: ${codes.join(', ')}`);
+                });
+
+                addMessage({
+                    type: 'bot',
+                    checklist: checklistItems,
+                    text: '<br>Reason codes configured successfully!'
+                }, false, callback);
+            }, 1500);
         }
 
         function phase4() {
